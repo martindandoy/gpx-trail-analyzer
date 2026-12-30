@@ -2,7 +2,7 @@
 
 Analyse de cinq itinéraires de montagne à partir de leurs traces GPX : distance, dénivelé, étages altitudinaux, classes de pente, points d'intérêt, et une carte interactive.
 
-**Résultat en ligne :** https://martindandoy.github.io/martin.dandoy.github.io/itinerances/
+**Résultat en ligne :** https://martindandoy.github.io/gpx-trail-analyzer/
 
 Auteur : Martin Dandoy, élève-ingénieur en génie mécanique (UTC).
 
@@ -39,7 +39,7 @@ Le tableau complet est dans `data/resume_itineraires.csv`.
 ## Organisation du dossier
 
 ```
-itinerances/
+gpx-trail-analyzer/
 ├── index.html            page interactive (carte, profils, tableaux)
 ├── assets/leaflet/       bibliothèque Leaflet (cartographie web)
 ├── code/
@@ -62,7 +62,7 @@ Le dossier `data/gpx/` contient les cinq traces utilisées. Pour en analyser d'a
 
 ## Limites
 
-- Les traces proviennent d'itinéraires construits sur Komoot : ce sont des tracés, pas des enregistrements GPS de marche. Les horodatages des fichiers ne sont pas exploitables, donc le nombre de nuits n'est pas calculé et la durée est une estimation par un modèle.
+- J'ai parcouru ces cinq itinéraires. Les traces sont celles construites sur Komoot, pas des enregistrements GPS de marche. Les horodatages des fichiers ne sont pas exploitables, donc le nombre de nuits n'est pas calculé et la durée est une estimation par un modèle.
 - L'altitude vient d'un modèle numérique de terrain. Le dénivelé dépend du lissage : pour le Tour des Écrins, +10 710 m avec lissage et seuil, +10 930 m en brut (environ 2 % d'écart).
 - Les étages altitudinaux utilisent des bornes fixes. Dans la réalité, elles varient avec l'exposition et la latitude.
 - Les types de points d'intérêt sont déduits des noms par mots-clés : quelques erreurs de classement sont possibles.
