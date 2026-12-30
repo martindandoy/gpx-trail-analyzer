@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Itinérances alpines en données · Martin Dandoy</title>
+<meta name="description" content="Analyse de cinq itinéraires de montagne (757 km, 42 000 m de dénivelé positif) à partir de traces GPX : carte interactive, profils d'altitude, étages altitudinaux et classes de pente. Projet Python de Martin Dandoy.">
+<meta name="author" content="Martin Dandoy">
+<meta name="copyright" content="© 2026 Martin Dandoy. Tous droits réservés.">
+<link rel="stylesheet" href="assets/leaflet/leaflet.css">
+<style>
+:root{--ink:#0d1a22;--ink2:#16272f;--paper:#fbfaf6;--snow:#f2efe7;--line:#ddd7c9;--mute:#5b686e;--accent:#c9532a;--accent2:#e8734a;--serif:Georgia,"Times New Roman",serif;--sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--ease:cubic-bezier(.2,.7,.2,1)}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.6;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+.wrap{max-width:1160px;margin:0 auto;padding:0 28px}
+h1,h2,h3{font-family:var(--serif);font-weight:700;line-height:1.12;letter-spacing:-.01em}
+a{color:inherit}
+img{-webkit-user-drag:none;user-select:none}
+/* hero */
+.hero{position:relative;color:#fff;background:var(--ink);min-height:78vh;display:flex;align-items:flex-end;overflow:hidden}
+.hero img.bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.9}
+.hero::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(13,26,34,.62),rgba(13,26,34,.12) 40%,rgba(13,26,34,.9) 100%)}
+.hero .wrap{position:relative;z-index:2;padding-bottom:56px;width:100%}
+.back{position:absolute;top:22px;left:28px;z-index:3;font-size:13.5px;color:#fff;text-decoration:none;opacity:.85;background:rgba(13,26,34,.4);padding:7px 14px;border-radius:99px;backdrop-filter:blur(6px)}
+.back:hover{opacity:1}
+.kicker{font:700 12px var(--sans);letter-spacing:.2em;text-transform:uppercase;color:#ffd9c8;margin-bottom:14px;text-shadow:0 1px 8px rgba(0,0,0,.6)}
+.hero h1{font-size:clamp(40px,7.4vw,86px);margin-bottom:16px;max-width:900px}
+.hero p{font-size:clamp(17px,1.8vw,21px);max-width:680px;color:#dbe6ea;margin-bottom:24px}
+.pill{display:inline-block;font:600 12.5px var(--sans);padding:6px 14px;border-radius:99px;border:1px solid rgba(255,255,255,.4);margin:0 8px 8px 0;color:#e7eef1}
+/* kpi */
+.kpis{background:var(--ink);color:#fff}
+.kpis .wrap{display:grid;grid-template-columns:repeat(4,1fr)}
+.kpi{padding:30px 22px 30px 0;border-left:1px solid rgba(255,255,255,.12);padding-left:22px}
+.kpi:first-child{border-left:0;padding-left:0}
+.kpi b{display:block;font:700 clamp(32px,4.4vw,52px)/1 var(--serif);color:#fff}
+.kpi b small{font:600 .38em var(--sans);color:#f0b9a2;margin-left:6px}
+.kpi span{display:block;font-size:13.5px;color:#aebfc6;margin-top:8px}
+section{padding:80px 0 0}
+.sh{display:flex;gap:16px;align-items:baseline;margin-bottom:10px}
+.sh .n{font:700 13px var(--sans);letter-spacing:.16em;color:var(--accent)}
+.sh h2{font-size:clamp(28px,4vw,42px)}
+.lede{max-width:720px;color:var(--mute);font-size:17.5px;margin-bottom:28px}
+/* map */
+.ctrl{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;align-items:center}
+.chip{border:1px solid var(--ink);background:none;border-radius:99px;padding:8px 16px;font:600 13.5px var(--sans);cursor:pointer;display:inline-flex;gap:8px;align-items:center;transition:.2s;color:var(--ink)}
+.chip i{width:10px;height:10px;border-radius:50%;display:inline-block}
+.chip:hover{background:var(--snow)}
+.chip.on{background:var(--ink);color:#fff}
+.chip.tog{border-color:var(--line);color:var(--mute)}
+.chip.tog.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.sp{flex:1}
+.mapbox{position:relative;border-radius:16px;overflow:hidden;border:1px solid var(--line);box-shadow:0 18px 50px rgba(13,26,34,.12)}
+#map{height:min(68vh,640px);min-height:420px;background:#cfd9de}
+.card{position:absolute;z-index:500;left:14px;top:14px;background:rgba(251,250,246,.94);backdrop-filter:blur(8px);border-radius:12px;padding:14px 18px;min-width:230px;box-shadow:0 8px 28px rgba(13,26,34,.18);pointer-events:none}
+.card h3{font-size:19px;margin-bottom:6px}
+.card dl{display:grid;grid-template-columns:auto 1fr;gap:3px 14px;font-size:13.5px}
+.card dt{color:var(--mute)}.card dd{font-weight:600;text-align:right}
+.prof{margin-top:16px;background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px 18px 10px;position:relative}
+.prof h3{font-size:18px;margin-bottom:2px}
+.prof small{color:var(--mute);font-size:13px}
+canvas{width:100%;height:230px;display:block;margin-top:6px;cursor:crosshair}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:#fff;padding:7px 11px;border-radius:8px;font-size:12.5px;line-height:1.4;white-space:nowrap;display:none;z-index:5}
+.leg{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:var(--mute);margin:4px 0 6px}
+.leg span i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;vertical-align:-1px;opacity:.7}
+.poi-ic{background:#fff;border:2px solid var(--ink);border-radius:50%;width:12px!important;height:12px!important;margin:-6px 0 0 -6px!important}
+.leaflet-popup-content{font:13.5px/1.45 var(--sans)}
+.leaflet-popup-content b{font-family:var(--serif);font-size:15px}
+.hov{width:16px!important;height:16px!important;margin:-8px 0 0 -8px!important;border-radius:50%;background:var(--accent);border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.4)}
+/* table */
+.tw{overflow-x:auto;border-top:2px solid var(--ink)}
+table{border-collapse:collapse;width:100%;font-size:14.5px;min-width:760px}
+th{font:700 11px var(--sans);letter-spacing:.1em;text-transform:uppercase;color:var(--mute);text-align:right;padding:12px 12px 10px;border-bottom:1px solid var(--line)}
+td{padding:14px 12px;border-bottom:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums}
+th:first-child,td:first-child{text-align:left;font-weight:700}
+td:first-child i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:9px}
+tr.tot td{font-weight:700;background:var(--snow);border-bottom:0}
+/* bars */
+.two{display:grid;grid-template-columns:1fr 1fr;gap:44px}
+.bar{margin-bottom:18px}
+.bar .t{display:flex;justify-content:space-between;font-size:14px;margin-bottom:6px;font-weight:600}
+.bar .t span{color:var(--mute);font-weight:400}
+.stack{display:flex;height:26px;border-radius:7px;overflow:hidden;background:var(--snow)}
+.stack div{height:100%;transform-origin:left;transform:scaleX(0);transition:transform 1.1s var(--ease)}
+.in .stack div{transform:none}
+.lg{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12.5px;color:var(--mute);margin-top:6px}
+.lg i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.poi{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;margin-top:6px}
+.poi div{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.poi b{font:700 28px var(--serif);display:block}
+.poi span{font-size:13px;color:var(--mute)}
+/* method */
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:22px;counter-reset:s}
+.steps div{counter-increment:s;border-top:2px solid var(--ink);padding-top:12px;font-size:14.5px;color:#2b3d45}
+.steps div::before{content:"0" counter(s);display:block;font:700 12px var(--sans);letter-spacing:.14em;color:var(--accent);margin-bottom:6px}
+.steps b{display:block;font-family:var(--serif);font-size:18px;color:var(--ink);margin-bottom:4px}
+.lim{background:var(--snow);border-radius:14px;padding:24px 28px;margin-top:34px}
+.lim h3{font-size:20px;margin-bottom:10px}
+.lim ul{padding-left:20px;font-size:15px;color:#2b3d45}.lim li{margin-bottom:6px}
+.dls{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
+.dl{border:1px solid var(--ink);padding:9px 16px;border-radius:99px;font-size:13.5px;font-weight:600;text-decoration:none;transition:.2s}
+.dl::before{content:"↓ "}
+.dl:hover{background:var(--ink);color:#fff}
+.dl.code::before{content:"</> "}
+.tags{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.tags span{font:600 12px var(--sans);letter-spacing:.05em;text-transform:uppercase;color:var(--accent);background:#fbe9e0;padding:4px 12px;border-radius:99px}
+figure.fg{margin-top:26px}
+figure.fg img{width:100%;border-radius:12px;border:1px solid var(--line)}
+figure.fg figcaption{font-size:13px;color:var(--mute);margin-top:6px}
+footer{background:var(--ink);color:#8da0a8;font-size:12.5px;padding:30px 0;margin-top:90px;line-height:1.7}
+footer b{color:#cfdde2}
+.rv{opacity:0;transform:translateY(24px);transition:opacity .9s var(--ease),transform .9s var(--ease)}
+.rv.in{opacity:1;transform:none}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}.rv{opacity:1;transform:none}.stack div{transform:none}}
+@media(max-width:860px){.kpis .wrap{grid-template-columns:1fr 1fr}.kpi:nth-child(3){border-left:0;padding-left:0}.two,.steps{grid-template-columns:1fr}.card{position:static;pointer-events:auto;border-radius:0;box-shadow:none}.back{left:16px}}
+@media print{.rv{opacity:1;transform:none}}
+</style>
+</head>
+<body>
+<header class="hero">
+  <img class="bg" src="../images/hero-lac.webp" alt="" onerror="this.style.display='none'">
+  <a class="back" href="../#projets" id="backlink">← Retour au portfolio</a>
+  <div class="wrap">
+    <div class="kicker">Projet personnel · Python, cartographie, données de terrain</div>
+    <h1>Itinérances alpines en données</h1>
+    <p>Cinq itinéraires de montagne passés au crible : distance, dénivelé, étages altitudinaux, pentes. Les traces GPX sont traitées en Python, puis explorées sur une carte interactive.</p>
+    <span class="pill">Python</span><span class="pill">pandas · numpy · scipy</span><span class="pill">GPX</span><span class="pill">Leaflet</span><span class="pill">Cartographie</span>
+  </div>
+</header>
+<div class="kpis"><div class="wrap" id="kpis"></div></div>
+
+<main class="wrap">
+<section id="carte">
+  <div class="sh rv"><span class="n">01</span><h2>La carte</h2></div>
+  <p class="lede rv">Choisissez un itinéraire pour le suivre : le profil d'altitude se met à jour, et le curseur sur le profil se déplace sur la carte.</p>
+  <div class="ctrl rv" id="chips"></div>
+  <div class="mapbox rv"><div id="map"></div><div class="card" id="card"></div></div>
+  <div class="prof rv"><h3 id="ptitle">Profil d'altitude</h3><small>Passez la souris (ou le doigt) sur le profil pour lire l'altitude et la pente, et voir le point sur la carte.</small>
+    <div class="leg" id="pleg"></div><canvas id="cv"></canvas><div class="tip" id="tip"></div></div>
+</section>
+
+<section id="chiffres">
+  <div class="sh rv"><span class="n">02</span><h2>Les chiffres</h2></div>
+  <p class="lede rv">Un tableau comparatif des cinq itinéraires. Le dénivelé est calculé après lissage de l'altitude et suppression des variations inférieures à 5 m, pour ne pas compter le bruit du relief numérique.</p>
+  <div class="tw rv"><table id="tbl"></table></div>
+</section>
+
+<section id="terrain">
+  <div class="sh rv"><span class="n">03</span><h2>Quel milieu traverse-t-on ?</h2></div>
+  <p class="lede rv">Deux lectures du même relief : par étage altitudinal (qui correspond grossièrement à l'étagement de la végétation) et par classe de pente.</p>
+  <div class="two">
+    <div class="rv" id="bands"></div>
+    <div class="rv" id="slopes"></div>
+  </div>
+</section>
+
+<section id="poi">
+  <div class="sh rv"><span class="n">04</span><h2>Points d'intérêt repérés</h2></div>
+  <p class="lede rv">Chaque itinéraire est jalonné de points d'intérêt (lacs, refuges, cols, points de vue…). Je les ai classés par type, à partir de leur nom, et j'ai relevé leur altitude sur la trace.</p>
+  <div class="poi rv" id="poigrid"></div>
+</section>
+
+<section id="methode">
+  <div class="sh rv"><span class="n">05</span><h2>Méthode</h2></div>
+  <div class="steps rv">
+    <div><b>Lire</b>Lecture des fichiers GPX (gpxpy) : points de trace et points d'intérêt, avec leurs coordonnées et leur altitude.</div>
+    <div><b>Nettoyer</b>Rééchantillonnage tous les 25 m, filtre médian puis moyenne glissante sur 125 m pour lisser l'altitude.</div>
+    <div><b>Calculer</b>Distance (formule de haversine), dénivelé avec seuil de 5 m, pentes sur 100 m, étages altitudinaux, points hauts franchis, enveloppe convexe.</div>
+    <div><b>Restituer</b>Graphiques (matplotlib), tableaux CSV et carte interactive (Leaflet) avec fonds IGN, topographique et satellite.</div>
+  </div>
+  <div class="lim rv">
+    <h3>Ce que ces chiffres disent, et ce qu'ils ne disent pas</h3>
+    <ul>
+      <li>Les traces viennent d'itinéraires construits sur Komoot : ce sont des tracés, pas des enregistrements GPS de marche. Les durées enregistrées dans les fichiers ne sont donc pas exploitables. La durée de marche affichée est une <b>estimation par un modèle</b> (fonction de Tobler, avec un facteur de 0,6 pour un sac chargé et un terrain de montagne).</li>
+      <li>L'altitude provient d'un modèle numérique de terrain, sans mesure barométrique. Le dénivelé calculé varie de quelques pour cent selon le lissage : par exemple +10 710 m en lissé avec seuil, +10 930 m en brut pour le Tour des Écrins (2 % d'écart).</li>
+      <li>Les étages altitudinaux utilisent des bornes d'altitude fixes (1 000, 1 600, 2 200 et 2 800 m). Dans la réalité, ces limites varient avec l'exposition et la latitude.</li>
+      <li>Le nombre de nuits n'est pas calculé : les fichiers ne contiennent pas cette information.</li>
+    </ul>
+  </div>
+  <div class="lim rv" style="margin-top:22px">
+    <h3>Les traces GPX</h3>
+    <p style="font-size:15px;color:#2b3d45;margin-bottom:8px">Les cinq itinéraires sont publiés ici pour permettre de refaire l'analyse. Ils ont été préparés par moi sur Komoot.</p>
+    <p style="font-size:14.5px;color:#2b3d45"><b>© 2026 Martin Dandoy. Tous droits réservés.</b> Les traces sont fournies pour consultation et pour reproduire cette analyse. Leur copie, leur diffusion, leur republication et leur utilisation commerciale, totales ou partielles, sont interdites sans mon autorisation écrite. Cette mention figure aussi dans les métadonnées de chaque fichier.</p>
+    <div class="dls" id="gpxdl"></div>
+  </div>
+  <div class="dls rv" id="dls"></div>
+  <figure class="fg rv"><img src="figures/vue_ensemble.png" alt="Vue d'ensemble des cinq itinéraires" loading="lazy"><figcaption>Vue d'ensemble statique générée par le script (matplotlib).</figcaption></figure>
+</section>
+</main>
+<footer><div class="wrap"><b>© 2026 Martin Dandoy. Tous droits réservés.</b><br>Projet personnel. Fonds de carte : OpenTopoMap (© contributeurs OpenStreetMap, SRTM, style © OpenTopoMap, CC-BY-SA), IGN Géoportail (Plan IGN, photographies aériennes), Esri World Imagery. Traces préparées par l'auteur sur Komoot. La reproduction du texte, des figures, du code et des traces GPX est interdite sans autorisation écrite.</div></footer>
+
+<script src="assets/leaflet/leaflet.js"></script>
+<script src="data/itineraires.js"></script>
+<script>
+const REPO="https://github.com/martindandoy/martin.dandoy.github.io/tree/main/itinerances";
+const D=window.ITINERAIRES,T=D.treks;
+const $=s=>document.querySelector(s);
+const fmt=(n,d=0)=>Number(n).toLocaleString("fr-FR",{minimumFractionDigits:d,maximumFractionDigits:d});
+const BANDC=["#8fa86a","#5f8a4f","#c9a24a","#c9532a","#8aa6b8"],SLC=["#2f6fa3","#7fb0d4","#d9d4c4","#e8a283","#c9532a"];
+
+/* KPI */
+const tot=D.total;
+$("#kpis").innerHTML=[[tot.distance_km,"km","parcourus sur cinq itinéraires",1],[tot.denivele_positif_m,"m","de dénivelé positif cumulé",0],[tot.altitude_max_m,"m","altitude maximale atteinte",0],[tot.points_hauts_franchis,"","points hauts franchis (≥ 150 m d'amplitude)",0]].map(k=>`<div class="kpi"><b data-v="${k[0]}" data-d="${k[3]}">0${k[1]?`<small>${k[1]}</small>`:""}</b><span>${k[2]}</span></div>`).join("");
+function count(el){const v=+el.dataset.v,d=+el.dataset.d,u=el.querySelector("small"),us=u?u.outerHTML:"";let t0=null;const reduce=matchMedia("(prefers-reduced-motion:reduce)").matches;
+ function f(t){if(!t0)t0=t;const p=reduce?1:Math.min(1,(t-t0)/1400),e=1-Math.pow(1-p,3);el.innerHTML=fmt(v*e,d)+us;if(p<1)requestAnimationFrame(f)}requestAnimationFrame(f)}
+new IntersectionObserver((es,o)=>es.forEach(e=>{if(e.isIntersecting){count(e.target);o.unobserve(e.target)}}),{threshold:.5}).observe&&document.querySelectorAll("[data-v]").forEach(el=>new IntersectionObserver((es,o)=>es.forEach(e=>{if(e.isIntersecting){count(el);o.unobserve(el)}}),{threshold:.4}).observe(el));
+
+/* MAP */
+const map=L.map("map",{zoomControl:false,scrollWheelZoom:false,zoomSnap:.25});
+map.on("focus",()=>map.scrollWheelZoom.enable());map.on("blur",()=>map.scrollWheelZoom.disable());
+const topo=L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png",{maxZoom:17,attribution:"© OpenStreetMap, SRTM · style © OpenTopoMap"});
+const ign=L.tileLayer("https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2&STYLE=normal&FORMAT=image/png&TILEMATRIXSET=PM&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}",{maxZoom:18,attribution:"© IGN"});
+const sat=L.tileLayer("https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=ORTHOIMAGERY.ORTHOPHOTOS&STYLE=normal&FORMAT=image/jpeg&TILEMATRIXSET=PM&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}",{maxZoom:19,attribution:"© IGN"});
+topo.addTo(map);L.control.layers({"Relief (OpenTopoMap)":topo,"Plan IGN":ign,"Photographies aériennes":sat},null,{position:"topright"}).addTo(map);
+L.control.scale({imperial:false}).addTo(map);L.control.zoom({position:"bottomright"}).addTo(map);
+const lines={},poiL={},arrs={};
+T.forEach(t=>{const ll=t.pts.map(p=>[p[0],p[1]]);
+ lines[t.id]=L.featureGroup([L.polyline(ll,{color:"#fff",weight:7,opacity:.85}),L.polyline(ll,{color:t.color,weight:4,opacity:1})]).addTo(map);
+ const g=L.layerGroup();t.poi.forEach(p=>{L.marker([p.lat,p.lon],{icon:L.divIcon({className:"poi-ic",iconSize:[12,12]})}).bindPopup(`<b>${p.nom}</b><br>${p.type}<br>${fmt(p.alt)} m · km ${fmt(p.km,1)} · ${t.nom}`).addTo(g)});poiL[t.id]=g});
+let poiOn=false,cur=null,hov=null;
+const all=L.featureGroup(Object.values(lines));
+function fitAll(){map.fitBounds(all.getBounds().pad(.06))}
+fitAll();
+function setPoi(){T.forEach(t=>{const show=poiOn&&(cur===null||cur===t.id);show?poiL[t.id].addTo(map):map.removeLayer(poiL[t.id])})}
+/* chips */
+$("#chips").innerHTML=`<button class="chip on" data-id="all">Tout afficher</button>`+T.map(t=>`<button class="chip" data-id="${t.id}"><i style="background:${t.color}"></i>${t.nom}</button>`).join("")+`<span class="sp"></span><button class="chip tog" id="tpoi">Points d'intérêt</button>`;
+$("#chips").addEventListener("click",e=>{const b=e.target.closest(".chip");if(!b)return;
+ if(b.id==="tpoi"){poiOn=!poiOn;b.classList.toggle("on",poiOn);setPoi();return}
+ select(b.dataset.id==="all"?null:b.dataset.id)});
+function select(id){cur=id;document.querySelectorAll(".chip[data-id]").forEach(c=>c.classList.toggle("on",(id===null&&c.dataset.id==="all")||c.dataset.id===id));
+ T.forEach(t=>{const on=id===null||t.id===id;on?lines[t.id].addTo(map):map.removeLayer(lines[t.id])});
+ setPoi();
+ if(id===null){fitAll();$("#card").innerHTML=`<h3>Cinq itinéraires</h3><dl><dt>Distance</dt><dd>${fmt(tot.distance_km,1)} km</dd><dt>Dénivelé +</dt><dd>${fmt(tot.denivele_positif_m)} m</dd><dt>Point culminant</dt><dd>${fmt(tot.altitude_max_m)} m</dd></dl>`;drawProfile(T[0]);return}
+ const t=T.find(x=>x.id===id),s=t.stats;map.fitBounds(L.polyline(t.pts.map(p=>[p[0],p[1]])).getBounds().pad(.08));
+ $("#card").innerHTML=`<h3 style="color:${t.color}">${t.nom}</h3><dl><dt>Distance</dt><dd>${fmt(s.distance_km,1)} km</dd><dt>Dénivelé +</dt><dd>${fmt(s.denivele_positif_m)} m</dd><dt>Dénivelé −</dt><dd>${fmt(s.denivele_negatif_m)} m</dd><dt>Altitude</dt><dd>${fmt(s.altitude_min_m)} – ${fmt(s.altitude_max_m)} m</dd><dt>Pente en montée</dt><dd>${fmt(s.pente_moyenne_en_montee_pct,1)} %</dd><dt>Points hauts</dt><dd>${s.points_hauts_franchis}</dd></dl>`;
+ drawProfile(t)}
+
+/* PROFILE */
+const cv=$("#cv"),ctx=cv.getContext("2d"),tip=$("#tip");let pt=null,geo=null;
+$("#pleg").innerHTML=D.bands.map((b,i)=>`<span><i style="background:${BANDC[i]}"></i>${b.nom} (${b.a<0?"< 1000":b.a+(b.b>=3300?"+":"–"+b.b)} m)</span>`).join("");
+function drawProfile(t,hi){pt=t;const dpr=devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;cv.width=W*dpr;cv.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);
+ const m={l:44,r:10,t:10,b:26},w=W-m.l-m.r,h=H-m.t-m.b,P=t.pts,maxD=P[P.length-1][3],zmax=Math.ceil(Math.max(...P.map(p=>p[2]))/500)*500,zmin=Math.floor(Math.min(...P.map(p=>p[2]))/500)*500;
+ const X=d=>m.l+d/maxD*w,Y=z=>m.t+h-(z-zmin)/(zmax-zmin)*h;geo={m,w,h,X,Y,maxD,zmin,zmax};
+ D.bands.forEach((b,i)=>{const a=Math.max(b.a,zmin),c=Math.min(b.b,zmax);if(c>a){ctx.fillStyle=BANDC[i]+"26";ctx.fillRect(m.l,Y(c),w,Y(a)-Y(c))}});
+ ctx.strokeStyle="#ddd7c9";ctx.fillStyle="#5b686e";ctx.font="11px system-ui";ctx.lineWidth=1;ctx.textAlign="right";
+ for(let z=zmin;z<=zmax;z+=500){ctx.beginPath();ctx.moveTo(m.l,Y(z));ctx.lineTo(m.l+w,Y(z));ctx.stroke();ctx.fillText(z,m.l-6,Y(z)+4)}
+ ctx.textAlign="center";const st=maxD>150?25:maxD>60?10:5;for(let d=0;d<=maxD;d+=st){ctx.fillText(d+" km",X(d),H-8)}
+ const g=ctx.createLinearGradient(0,m.t,0,m.t+h);g.addColorStop(0,t.color+"cc");g.addColorStop(1,t.color+"15");
+ ctx.beginPath();ctx.moveTo(X(0),Y(zmin));P.forEach(p=>ctx.lineTo(X(p[3]),Y(p[2])));ctx.lineTo(X(maxD),Y(zmin));ctx.closePath();ctx.fillStyle=g;ctx.fill();
+ ctx.beginPath();P.forEach((p,i)=>i?ctx.lineTo(X(p[3]),Y(p[2])):ctx.moveTo(X(p[3]),Y(p[2])));ctx.strokeStyle=t.color;ctx.lineWidth=2.2;ctx.stroke();
+ if(hi!=null){const p=P[hi];ctx.strokeStyle="#0d1a22";ctx.lineWidth=1;ctx.setLineDash([4,3]);ctx.beginPath();ctx.moveTo(X(p[3]),m.t);ctx.lineTo(X(p[3]),m.t+h);ctx.stroke();ctx.setLineDash([]);ctx.beginPath();ctx.arc(X(p[3]),Y(p[2]),5,0,7);ctx.fillStyle="#c9532a";ctx.fill();ctx.strokeStyle="#fff";ctx.lineWidth=2;ctx.stroke()}
+ $("#ptitle").textContent=`Profil d'altitude : ${t.nom} (${fmt(t.stats.distance_km,1)} km)`}
+function hover(e){if(!pt)return;const r=cv.getBoundingClientRect(),x=(e.clientX||e.touches[0].clientX)-r.left,d=(x-geo.m.l)/geo.w*geo.maxD;if(d<0||d>geo.maxD)return;
+ let lo=0,hi=pt.pts.length-1;while(hi-lo>1){const mid=(lo+hi)>>1;pt.pts[mid][3]<d?lo=mid:hi=mid}const i=(d-pt.pts[lo][3]<pt.pts[hi][3]-d)?lo:hi,p=pt.pts[i],q=pt.pts[Math.min(i+1,pt.pts.length-1)],o=pt.pts[Math.max(i-1,0)];
+ const sl=(q[2]-o[2])/((q[3]-o[3])*1000||1)*100;drawProfile(pt,i);
+ tip.style.display="block";tip.innerHTML=`<b>km ${fmt(p[3],1)}</b> · ${fmt(p[2])} m<br>pente ${sl>0?"+":""}${fmt(sl,0)} %`;tip.style.left=Math.min(x+geo.m.l*0+14,r.width-130)+"px";tip.style.top="52px";
+ if(!hov)hov=L.marker([p[0],p[1]],{icon:L.divIcon({className:"hov",iconSize:[16,16]}),interactive:false,zIndexOffset:1000}).addTo(map);else hov.setLatLng([p[0],p[1]])}
+cv.addEventListener("mousemove",hover);cv.addEventListener("touchmove",hover,{passive:true});
+cv.addEventListener("mouseleave",()=>{tip.style.display="none";if(hov){map.removeLayer(hov);hov=null}if(pt)drawProfile(pt)});
+addEventListener("resize",()=>pt&&drawProfile(pt));
+
+/* TABLE */
+const cols=[["distance_km","Distance (km)",1],["denivele_positif_m","D+ (m)",0],["denivele_negatif_m","D− (m)",0],["altitude_max_m","Alt. max (m)",0],["pente_moyenne_en_montee_pct","Pente montée (%)",1],["points_hauts_franchis","Points hauts",0],["km_effort","Km-effort",0],["duree_marche_estimee_h","Durée estimée (h)",0],["poi","Points d'intérêt",0]];
+$("#tbl").innerHTML=`<tr><th>Itinéraire</th>${cols.map(c=>`<th>${c[1]}</th>`).join("")}</tr>`+T.map(t=>`<tr><td><i style="background:${t.color}"></i>${t.nom}</td>${cols.map(c=>`<td>${fmt(t.stats[c[0]],c[2])}</td>`).join("")}</tr>`).join("")+`<tr class="tot"><td>Total</td><td>${fmt(tot.distance_km,1)}</td><td>${fmt(tot.denivele_positif_m)}</td><td>${fmt(tot.denivele_negatif_m)}</td><td>${fmt(tot.altitude_max_m)}</td><td></td><td>${fmt(tot.points_hauts_franchis)}</td><td>${fmt(tot.km_effort)}</td><td>${fmt(tot.duree_marche_estimee_h)}</td><td>${fmt(tot.poi)}</td></tr>`;
+
+/* BARS */
+function bars(el,title,key,colors){const names=Object.keys(T[0][key]);
+ $(el).innerHTML=`<h3 style="font-size:20px;margin-bottom:16px">${title}</h3>`+T.map(t=>{const v=t[key],s=names.reduce((a,n)=>a+v[n],0);return `<div class="bar"><div class="t">${t.nom}<span>${fmt(s,0)} km</span></div><div class="stack">${names.map((n,i)=>{const p=v[n]/s*100;return `<div style="width:${p}%;background:${colors[i]}" title="${n} : ${fmt(v[n],1)} km (${fmt(p,0)} %)"></div>`}).join("")}</div></div>`}).join("")+`<div class="lg">${names.map((n,i)=>`<span><i style="background:${colors[i]}"></i>${n}</span>`).join("")}</div>`}
+bars("#bands","Par étage altitudinal","bands",BANDC);bars("#slopes","Par classe de pente","slopes",SLC);
+document.querySelectorAll("#bands,#slopes").forEach(e=>e.classList.add("barsw"));
+
+/* POI */
+const types={};T.forEach(t=>t.poi.forEach(p=>types[p.type]=(types[p.type]||0)+1));
+const hi=T.flatMap(t=>t.poi).sort((a,b)=>b.alt-a.alt)[0];
+$("#poigrid").innerHTML=Object.entries(types).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<div><b>${v}</b><span>${k}</span></div>`).join("")+`<div><b>${fmt(hi.alt)} m</b><span>Point d'intérêt le plus haut : ${hi.nom}</span></div>`;
+
+/* DOWNLOADS */
+const GPXN={ECRINS:"Tour_des_Ecrins","GR5 NORD":"GR5_Nord","GR5 SUD":"GR5_Sud",THABOR:"Tour_du_Mont_Thabor",CHARTREUSE:"Chartreuse"};
+$("#gpxdl").innerHTML=T.map(t=>`<a class="dl" href="data/gpx/${GPXN[t.id]}.gpx" download>${t.nom} (GPX)</a>`).join("");
+$("#dls").innerHTML=[["data/resume_itineraires.csv","Synthèse (CSV)"],["data/etages_altitude.csv","Étages altitudinaux (CSV)"],["data/classes_pente.csv","Classes de pente (CSV)"],["data/points_interet.csv","Points d'intérêt (CSV)"],["figures/profils_altitude.png","Profils d'altitude (PNG)"]].map(d=>`<a class="dl" href="${d[0]}" download>${d[1]}</a>`).join("")+`<a class="dl code" href="${REPO}" target="_blank" rel="noopener">Code source et README</a>`;
+
+/* reveal + init */
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add("in");io.unobserve(e.target)}}),{threshold:.1});
+document.querySelectorAll(".rv,.barsw").forEach(e=>io.observe(e));
+document.addEventListener("contextmenu",e=>{if(e.target.tagName==="IMG")e.preventDefault()});
+select(null);
+</script>
+</body>
+</html>

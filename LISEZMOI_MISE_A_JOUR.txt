@@ -1,0 +1,17 @@
+MISE A JOUR DU PORTFOLIO : PROJET "ITINERANCES ALPINES EN DONNEES"
+Contenu de ce zip (dezippez-le, puis ouvrez le dossier obtenu) :
+  index.html        -> portfolio mis a jour (nouveau projet n°2 + liens)
+  images/           -> 2 nouvelles images (a ajouter dans le dossier images existant)
+  itinerances/      -> la page interactive, le code, les donnees, le README
+
+ENVOI SUR GITHUB (dans votre depot actuel) :
+1. Ouvrez le depot sur github.com > Add file > Upload files.
+2. Glissez le CONTENU du dossier dezippe : index.html, images, itinerances, LISEZMOI_MISE_A_JOUR.txt
+   (pas le dossier parent). index.html existant sera remplace, le dossier images fusionne avec l'ancien.
+3. Commit changes. Attendez 2 minutes, rechargez avec Ctrl+F5.
+4. Testez : <votre-adresse>/itinerances/ doit afficher la carte.
+Le bouton "Code et README" du portfolio pointe vers
+  https://github.com/martindandoy/martin.dandoy.github.io/tree/main/itinerances
+Si votre depot ou votre adresse sont differents, modifiez la ligne REPO (haut du script) dans itinerances/index.html
+et le lien dans index.html (cherchez "github.com/martindandoy").
+Les traces GPX (copyright Martin Dandoy) sont dans itinerances/data/gpx/.
